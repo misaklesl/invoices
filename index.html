@@ -1,0 +1,785 @@
+<title>Vytěžování faktur → Helios</title>
+<style>
+  :root {
+    --paper: #f3f4f1;
+    --surface: #ffffff;
+    --surface-2: #eceee9;
+    --ink: #1d2521;
+    --ink-soft: #58655e;
+    --ink-faint: #8b968f;
+    --line: #dadfda;
+    --line-strong: #c3cac3;
+    --accent: #2e6659;
+    --accent-ink: #ffffff;
+    --accent-soft: #dceae5;
+    --accent-soft-line: #b9d9d0;
+    --warn: #a06a1f;
+    --warn-soft: #f3e6cf;
+    --danger: #a83f33;
+    --danger-soft: #f5ddd8;
+    --shadow: 0 1px 2px rgba(29,37,33,0.06), 0 8px 24px -12px rgba(29,37,33,0.18);
+    --radius: 10px;
+    --font-display: "Iowan Old Style", "Sitka Text", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+    --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "Roboto Mono", "Cascadia Mono", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #14181a;
+      --surface: #1b2023;
+      --surface-2: #212729;
+      --ink: #e7eae6;
+      --ink-soft: #9baaa2;
+      --ink-faint: #667069;
+      --line: #2b3234;
+      --line-strong: #384140;
+      --accent: #62b7a3;
+      --accent-ink: #0d1615;
+      --accent-soft: #1d3833;
+      --accent-soft-line: #2c4f47;
+      --warn: #dba75a;
+      --warn-soft: #3a2f1c;
+      --danger: #d98476;
+      --danger-soft: #3a2420;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -12px rgba(0,0,0,0.5);
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #14181a; --surface: #1b2023; --surface-2: #212729; --ink: #e7eae6; --ink-soft: #9baaa2;
+    --ink-faint: #667069; --line: #2b3234; --line-strong: #384140; --accent: #62b7a3; --accent-ink: #0d1615;
+    --accent-soft: #1d3833; --accent-soft-line: #2c4f47; --warn: #dba75a; --warn-soft: #3a2f1c;
+    --danger: #d98476; --danger-soft: #3a2420; --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -12px rgba(0,0,0,0.5);
+  }
+  :root[data-theme="light"] {
+    --paper: #f3f4f1; --surface: #ffffff; --surface-2: #eceee9; --ink: #1d2521; --ink-soft: #58655e;
+    --ink-faint: #8b968f; --line: #dadfda; --line-strong: #c3cac3; --accent: #2e6659; --accent-ink: #ffffff;
+    --accent-soft: #dceae5; --accent-soft-line: #b9d9d0; --warn: #a06a1f; --warn-soft: #f3e6cf;
+    --danger: #a83f33; --danger-soft: #f5ddd8; --shadow: 0 1px 2px rgba(29,37,33,0.06), 0 8px 24px -12px rgba(29,37,33,0.18);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-size: 14px;
+    line-height: 1.5;
+    padding: clamp(16px, 3vw, 36px);
+    min-height: 100vh;
+  }
+  ::selection { background: var(--accent-soft); color: var(--ink); }
+
+  .wrap { max-width: 1320px; margin: 0 auto; }
+
+  header.masthead {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 24px;
+    flex-wrap: wrap;
+    padding-bottom: 18px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .masthead h1 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 27px;
+    letter-spacing: 0.2px;
+    margin: 0 0 4px;
+    text-wrap: balance;
+  }
+  .masthead .sub {
+    color: var(--ink-soft);
+    font-size: 13.5px;
+    max-width: 56ch;
+  }
+  .stat-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .stat {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 8px 14px;
+    min-width: 108px;
+    box-shadow: var(--shadow);
+  }
+  .stat .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.1;
+  }
+  .stat .lbl {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-faint);
+    margin-top: 2px;
+  }
+  .stat.warn .num { color: var(--warn); }
+  .stat.accent .num { color: var(--accent); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(320px, 400px) 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 18px 20px 20px;
+  }
+  .card + .card { margin-top: 20px; }
+  .card h2 {
+    font-family: var(--font-display);
+    font-size: 16.5px;
+    font-weight: 600;
+    margin: 0 0 4px;
+  }
+  .card .hint {
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    margin: 0 0 14px;
+  }
+
+  textarea#raw {
+    width: 100%;
+    min-height: 150px;
+    resize: vertical;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 12.3px;
+    line-height: 1.55;
+    padding: 10px 12px;
+  }
+  textarea#raw:focus, input:focus, button:focus-visible, [contenteditable]:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  .btn-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  button {
+    font-family: var(--font-ui);
+    font-size: 12.8px;
+    font-weight: 600;
+    border-radius: 7px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--ink);
+    padding: 8px 13px;
+    cursor: pointer;
+    transition: background .12s ease, border-color .12s ease, transform .05s ease;
+  }
+  button:hover { background: var(--surface-2); }
+  button:active { transform: translateY(1px); }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
+  button.primary:hover { filter: brightness(1.06); }
+  button.ghost { background: transparent; border-color: transparent; color: var(--ink-soft); }
+  button.ghost:hover { background: var(--surface-2); color: var(--ink); }
+  button.danger-txt { color: var(--danger); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .field-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin-top: 16px; }
+  .field-list .full { grid-column: 1 / -1; }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .field label {
+    font-size: 10.8px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ink-faint);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--ink-faint);
+    flex: none;
+  }
+  .dot.found { background: var(--accent); }
+  .dot.missing { background: var(--warn); }
+  .field input, .field select {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 6px 8px;
+    color: var(--ink);
+    width: 100%;
+  }
+  .field input.invalid { border-color: var(--danger); background: var(--danger-soft); }
+
+  details.help { margin-top: 16px; }
+  details.help summary {
+    cursor: pointer;
+    font-size: 12.3px;
+    color: var(--ink-soft);
+    list-style: none;
+  }
+  details.help summary::-webkit-details-marker { display: none; }
+  details.help summary::before { content: "▸ "; color: var(--ink-faint); }
+  details.help[open] summary::before { content: "▾ "; }
+  details.help .map {
+    margin-top: 8px;
+    font-size: 11.8px;
+    color: var(--ink-soft);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 10px 12px;
+    font-family: var(--font-mono);
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  /* batch table */
+  .batch-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 9px; }
+  table.ledger {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 980px;
+    font-size: 12.6px;
+  }
+  table.ledger thead th {
+    position: sticky; top: 0;
+    background: var(--surface-2);
+    text-align: left;
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ink-faint);
+    font-weight: 600;
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--line-strong);
+    white-space: nowrap;
+  }
+  table.ledger td {
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+  table.ledger tbody tr:hover { background: var(--surface-2); }
+  table.ledger tbody tr.issue { box-shadow: inset 3px 0 0 var(--warn); }
+  td.num, .field-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  td[contenteditable="true"] {
+    cursor: text;
+    border-radius: 4px;
+  }
+  td[contenteditable="true"]:hover { background: var(--accent-soft); }
+  td[contenteditable="true"]:focus { background: var(--accent-soft); outline: 1px solid var(--accent-soft-line); }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.8px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .chip.ok { background: var(--accent-soft); color: var(--accent); }
+  .chip.warn { background: var(--warn-soft); color: var(--warn); }
+  .rowbtn {
+    background: transparent; border: none; color: var(--ink-faint);
+    cursor: pointer; font-size: 14px; padding: 2px 5px; border-radius: 5px;
+  }
+  .rowbtn:hover { background: var(--surface-2); color: var(--danger); }
+  .empty-state {
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--ink-faint);
+    font-size: 13px;
+  }
+  .empty-state .big { font-family: var(--font-display); font-size: 16px; color: var(--ink-soft); margin-bottom: 4px; }
+
+  .toast {
+    position: fixed;
+    bottom: 22px; left: 50%;
+    transform: translateX(-50%) translateY(12px);
+    background: var(--ink);
+    color: var(--paper);
+    padding: 9px 16px;
+    border-radius: 8px;
+    font-size: 12.8px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s ease, transform .18s ease;
+    box-shadow: var(--shadow);
+    z-index: 50;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+
+<div class="wrap">
+  <header class="masthead">
+    <div>
+      <h1>Vytěžování faktur → import do Helios</h1>
+      <div class="sub">Vlož text faktury, systém vytěží klíčová pole, ty je zkontroluješ a přidáš do dávky. Na konci exportuješ CSV pro hromadný import.</div>
+    </div>
+    <div class="stat-row" id="statRow"></div>
+  </header>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2>1 · Vytěžit fakturu</h2>
+        <p class="hint">Vlož text zkopírovaný z PDF, e-mailu nebo skeneru s OCR vrstvou.</p>
+        <textarea id="raw" placeholder="Sem vlož text faktury…"></textarea>
+        <div class="btn-row">
+          <button class="primary" id="btnParse">Rozpoznat data</button>
+          <button id="btnSample">Načíst ukázku</button>
+          <button class="ghost" id="btnClearRaw">Vymazat</button>
+        </div>
+
+        <div class="field-list" id="fieldForm"></div>
+
+        <div class="btn-row">
+          <button class="primary" id="btnAdd">Přidat do dávky</button>
+          <button id="btnAddBlank">Přidat prázdný řádek (ruční zápis)</button>
+        </div>
+
+        <details class="help">
+          <summary>Mapování sloupců pro Helios</summary>
+          <div class="map">Cislo_dokladu;Dodavatel;ICO;DIC;Variabilni_symbol;Datum_vystaveni;Datum_zdanitelneho_plneni;Datum_splatnosti;Zaklad_DPH;Sazba_DPH;DPH;Celkem_s_DPH;Mena;Forma_uhrady;Stredisko;Poznamka</div>
+          <p style="margin:8px 0 0;font-size:11.5px;color:var(--ink-faint)">Před importem ověř oddělovač desetinných míst a znakovou sadu v profilu importu v Heliosu (CP1250 vs. UTF-8).</p>
+        </details>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="batch-head">
+        <div>
+          <h2>2 · Dávka k importu</h2>
+          <p class="hint">Zkontroluj označené řádky (▍) — chybí jim povinné pole nebo je neplatné IČO/duplicitní VS. Buňky lze upravit přímo v tabulce.</p>
+        </div>
+        <div class="btn-row">
+          <button id="btnExportCsv">Export CSV (Helios)</button>
+          <button id="btnExportJson">Export JSON</button>
+          <button class="ghost danger-txt" id="btnClearBatch">Vymazat dávku</button>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="ledger">
+          <thead>
+            <tr>
+              <th></th>
+              <th>Doklad</th>
+              <th>Dodavatel</th>
+              <th>IČO</th>
+              <th>DIČ</th>
+              <th>VS</th>
+              <th>Vystaveno</th>
+              <th>DUZP</th>
+              <th>Splatnost</th>
+              <th>Základ</th>
+              <th>DPH %</th>
+              <th>DPH</th>
+              <th>Celkem</th>
+              <th>Měna</th>
+              <th>Forma úhrady</th>
+              <th>Stav</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="batchBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var STORAGE_KEY = "helios-invoice-batch-v1";
+  var FIELD_DEFS = [
+    { key: "cisloFaktury", label: "Číslo faktury", full: false },
+    { key: "dodavatel", label: "Dodavatel", full: true },
+    { key: "ico", label: "IČO", full: false },
+    { key: "dic", label: "DIČ", full: false },
+    { key: "vs", label: "Variabilní symbol", full: false },
+    { key: "datumVystaveni", label: "Datum vystavení", full: false },
+    { key: "duzp", label: "DUZP", full: false },
+    { key: "splatnost", label: "Splatnost", full: false },
+    { key: "zaklad", label: "Základ daně", full: false },
+    { key: "sazbaDph", label: "Sazba DPH %", full: false },
+    { key: "dph", label: "DPH", full: false },
+    { key: "celkem", label: "Celkem s DPH", full: false },
+    { key: "mena", label: "Měna", full: false },
+    { key: "formaUhrady", label: "Forma úhrady", full: false },
+    { key: "stredisko", label: "Středisko", full: false },
+    { key: "poznamka", label: "Poznámka", full: true }
+  ];
+
+  var COLS = ["cisloFaktury","dodavatel","ico","dic","vs","datumVystaveni","duzp","splatnost","zaklad","sazbaDph","dph","celkem","mena","formaUhrady"];
+
+  var SAMPLE = "Dodavatel s.r.o.\nStavební 128/4, 602 00 Brno\nIČO: 27183961\nDIČ: CZ27183961\n\nFAKTURA - DAŇOVÝ DOKLAD č. 2026047\n\nOdběratel: Nákup a servis a.s.\nDatum vystavení: 3.7.2026\nDatum zdanitelného plnění: 3.7.2026\nSplatnost: 17.7.2026\nVariabilní symbol: 2026047\nForma úhrady: bankovní převod\n\nZáklad daně: 48200,00 Kč\nDPH 21%: 10122,00 Kč\nCelkem k úhradě: 58322,00 Kč";
+
+  var current = emptyRecord();
+  var currentFound = {};
+  var batch = [];
+
+  function emptyRecord() {
+    var r = {};
+    FIELD_DEFS.forEach(function (f) { r[f.key] = ""; });
+    r.mena = "CZK";
+    return r;
+  }
+
+  function parseAmount(str) {
+    if (!str) return "";
+    var s = str.replace(/\s/g, "").replace(/\./g, "").replace(",", ".");
+    if (s.indexOf(".") === -1 && /,/.test(str) === false && /\.\d{3}$/.test(str.replace(/\s/g,""))) {
+      // ambiguous thousand-dot without decimals; leave as is
+    }
+    var n = parseFloat(s);
+    return isNaN(n) ? "" : n;
+  }
+
+  function normMena(token) {
+    if (!token) return "CZK";
+    token = token.toUpperCase();
+    if (token.indexOf("€") > -1 || token === "EUR") return "EUR";
+    return "CZK";
+  }
+
+  function validIco(ico) {
+    if (!/^\d{8}$/.test(ico)) return false;
+    var d = ico.split("").map(Number);
+    var sum = 0;
+    for (var i = 0; i < 7; i++) sum += d[i] * (8 - i);
+    var mod = sum % 11;
+    var c = 11 - mod;
+    if (c === 10) c = 0;
+    if (c === 11) c = 1;
+    return c === d[7];
+  }
+
+  function parseInvoiceText(text) {
+    var norm = text.replace(/\r/g, "");
+    var lines = norm.split("\n").map(function (l) { return l.trim(); }).filter(Boolean);
+    var r = emptyRecord();
+    var found = {};
+
+    if (lines.length) { r.dodavatel = lines[0]; found.dodavatel = true; }
+
+    var m;
+    m = norm.match(/I[ČC]O\s*:?\s*(\d{8})/i);
+    if (m) { r.ico = m[1]; found.ico = true; }
+
+    m = norm.match(/DI[ČC]\s*:?\s*(CZ ?\d{8,10})/i);
+    if (m) { r.dic = m[1].replace(/\s+/g, ""); found.dic = true; }
+
+    m = norm.match(/variabiln[íi]\s*symbol\s*:?\s*(\d+)/i) || norm.match(/\bVS\s*:?\s*(\d+)/i);
+    if (m) { r.vs = m[1]; found.vs = true; }
+
+    m = norm.match(/(?:faktura|da[ňn]ov[ýy]\s*doklad)[^\n]*?(?:č\.?|číslo)\s*:?\s*([A-Z0-9\/\-]{3,})/i);
+    if (m) { r.cisloFaktury = m[1]; found.cisloFaktury = true; }
+
+    var dateRe = "(\\d{1,2}\\.\\s?\\d{1,2}\\.\\s?\\d{4})";
+    m = norm.match(new RegExp("datum\\s*vystaven[íi]\\s*:?\\s*" + dateRe, "i"));
+    if (m) { r.datumVystaveni = m[1].replace(/\s+/g, ""); found.datumVystaveni = true; }
+
+    m = norm.match(new RegExp("(?:datum\\s*zdaniteln[ée]ho\\s*pln[ěe]n[íi]|DUZP)\\s*:?\\s*" + dateRe, "i"));
+    if (m) { r.duzp = m[1].replace(/\s+/g, ""); found.duzp = true; }
+
+    m = norm.match(new RegExp("splatnost\\s*:?\\s*" + dateRe, "i"));
+    if (m) { r.splatnost = m[1].replace(/\s+/g, ""); found.splatnost = true; }
+
+    m = norm.match(/z[áa]klad\s*dan[ěe]\s*:?\s*([\d\s.,]+)/i);
+    if (m) { r.zaklad = parseAmount(m[1]); found.zaklad = true; }
+
+    m = norm.match(/DPH\s*(\d{1,2})\s*%/i);
+    if (m) { r.sazbaDph = m[1]; found.sazbaDph = true; }
+
+    m = norm.match(/DPH\s*\d{1,2}%?\s*:?\s*([\d\s.,]+)\s*(Kč|CZK|EUR|€)?/i);
+    if (m) { r.dph = parseAmount(m[1]); found.dph = true; }
+
+    m = norm.match(/celkem\s*(?:k\s*úhrad[ěe])?\s*:?\s*([\d\s.,]+)\s*(Kč|CZK|EUR|€)?/i);
+    if (m) { r.celkem = parseAmount(m[1]); found.celkem = true; r.mena = normMena(m[2]); }
+
+    m = norm.match(/forma\s*úhrady\s*:?\s*([^\n]+)/i);
+    if (m) { r.formaUhrady = m[1].trim(); found.formaUhrady = true; }
+
+    if (!r.mena) r.mena = "CZK";
+    return { record: r, found: found };
+  }
+
+  function renderFieldForm() {
+    var host = document.getElementById("fieldForm");
+    host.innerHTML = "";
+    FIELD_DEFS.forEach(function (f) {
+      var wrap = document.createElement("div");
+      wrap.className = "field" + (f.full ? " full" : "");
+      var isFoundKnown = f.key in currentFound;
+      var dotClass = isFoundKnown ? (currentFound[f.key] ? "found" : "missing") : "";
+      wrap.innerHTML =
+        '<label><span class="dot ' + dotClass + '"></span>' + f.label + "</label>";
+      var input = document.createElement("input");
+      input.value = current[f.key] === undefined || current[f.key] === null ? "" : current[f.key];
+      input.dataset.key = f.key;
+      if (f.key === "ico" && input.value && !validIco(input.value)) {
+        input.classList.add("invalid");
+      }
+      input.addEventListener("input", function () {
+        current[f.key] = input.value;
+        if (f.key === "ico") input.classList.toggle("invalid", !!input.value && !validIco(input.value));
+      });
+      wrap.appendChild(input);
+      host.appendChild(wrap);
+    });
+  }
+
+  function rowIssues(rec) {
+    var issues = [];
+    if (!rec.dodavatel) issues.push("chybí dodavatel");
+    if (!rec.ico || !validIco(String(rec.ico))) issues.push("neplatné/chybějící IČO");
+    if (!rec.vs) issues.push("chybí VS");
+    if (!rec.datumVystaveni) issues.push("chybí datum vystavení");
+    if (!rec.splatnost) issues.push("chybí splatnost");
+    if (rec.celkem === "" || rec.celkem === null || isNaN(Number(rec.celkem))) issues.push("chybí částka");
+    return issues;
+  }
+
+  function duplicateVsSet() {
+    var seen = {}, dup = {};
+    batch.forEach(function (b) {
+      if (!b.vs) return;
+      if (seen[b.vs]) dup[b.vs] = true;
+      seen[b.vs] = true;
+    });
+    return dup;
+  }
+
+  function fmtMoney(n) {
+    if (n === "" || n === null || n === undefined || isNaN(Number(n))) return "";
+    return Number(n).toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function renderStats() {
+    var count = batch.length;
+    var sum = batch.reduce(function (a, b) { return a + (Number(b.celkem) || 0); }, 0);
+    var issueCount = batch.filter(function (b) { return rowIssues(b).length > 0; }).length;
+    var host = document.getElementById("statRow");
+    host.innerHTML =
+      '<div class="stat"><div class="num">' + count + '</div><div class="lbl">Faktur v dávce</div></div>' +
+      '<div class="stat accent"><div class="num">' + fmtMoney(sum) + ' Kč</div><div class="lbl">Celková částka</div></div>' +
+      '<div class="stat' + (issueCount ? " warn" : "") + '"><div class="num">' + issueCount + '</div><div class="lbl">Ke kontrole</div></div>';
+  }
+
+  function renderBatch() {
+    var body = document.getElementById("batchBody");
+    body.innerHTML = "";
+    var dupVs = duplicateVsSet();
+
+    if (!batch.length) {
+      body.innerHTML = '<tr><td colspan="17"><div class="empty-state"><div class="big">Dávka je zatím prázdná</div>Rozpoznej fakturu vlevo, nebo přidej prázdný řádek pro ruční zápis.</div></td></tr>';
+      renderStats();
+      return;
+    }
+
+    batch.forEach(function (rec, idx) {
+      var issues = rowIssues(rec);
+      if (rec.vs && dupVs[rec.vs]) issues.push("duplicitní VS");
+      var tr = document.createElement("tr");
+      if (issues.length) tr.className = "issue";
+
+      var tdSel = document.createElement("td");
+      tr.appendChild(tdSel);
+
+      COLS.forEach(function (key) {
+        var td = document.createElement("td");
+        var isNum = key === "zaklad" || key === "dph" || key === "celkem";
+        td.className = isNum ? "num" : "";
+        td.contentEditable = "true";
+        td.textContent = isNum ? (rec[key] === "" || rec[key] === null ? "" : fmtMoney(rec[key])) : (rec[key] || "");
+        td.addEventListener("blur", function () {
+          var val = td.textContent.trim();
+          if (isNum) {
+            rec[key] = val === "" ? "" : parseAmount(val);
+          } else {
+            rec[key] = val;
+          }
+          persist();
+          renderBatch();
+        });
+        td.addEventListener("keydown", function (e) {
+          if (e.key === "Enter") { e.preventDefault(); td.blur(); }
+        });
+        tr.appendChild(td);
+      });
+
+      var tdStatus = document.createElement("td");
+      if (issues.length) {
+        tdStatus.innerHTML = '<span class="chip warn" title="' + issues.join(", ").replace(/"/g, "&quot;") + '">▍ ' + issues.length + " k řešení</span>";
+      } else {
+        tdStatus.innerHTML = '<span class="chip ok">✓ OK</span>';
+      }
+      tr.appendChild(tdStatus);
+
+      var tdDel = document.createElement("td");
+      var delBtn = document.createElement("button");
+      delBtn.className = "rowbtn";
+      delBtn.title = "Odstranit řádek";
+      delBtn.textContent = "✕";
+      delBtn.addEventListener("click", function () {
+        batch.splice(idx, 1);
+        persist();
+        renderBatch();
+        toast("Řádek odstraněn");
+      });
+      tdDel.appendChild(delBtn);
+      tr.appendChild(tdDel);
+
+      body.appendChild(tr);
+    });
+
+    renderStats();
+  }
+
+  function persist() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(batch)); } catch (e) {}
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) batch = JSON.parse(raw);
+    } catch (e) { batch = []; }
+  }
+
+  function toast(msg) {
+    var el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { el.classList.remove("show"); }, 2200);
+  }
+
+  function csvEscape(v) {
+    v = v === null || v === undefined ? "" : String(v);
+    if (/[;"\n]/.test(v)) return '"' + v.replace(/"/g, '""') + '"';
+    return v;
+  }
+
+  function download(filename, content, mime) {
+    var blob = new Blob([content], { type: mime });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function exportCsv() {
+    if (!batch.length) { toast("Dávka je prázdná"); return; }
+    var headers = ["Cislo_dokladu","Dodavatel","ICO","DIC","Variabilni_symbol","Datum_vystaveni","Datum_zdanitelneho_plneni","Datum_splatnosti","Zaklad_DPH","Sazba_DPH","DPH","Celkem_s_DPH","Mena","Forma_uhrady","Stredisko","Poznamka"];
+    var rows = batch.map(function (r) {
+      return [r.cisloFaktury, r.dodavatel, r.ico, r.dic, r.vs, r.datumVystaveni, r.duzp, r.splatnost, r.zaklad, r.sazbaDph, r.dph, r.celkem, r.mena, r.formaUhrady, r.stredisko, r.poznamka].map(csvEscape).join(";");
+    });
+    var csv = "﻿" + headers.join(";") + "\n" + rows.join("\n");
+    download("import-helios-" + new Date().toISOString().slice(0, 10) + ".csv", csv, "text/csv;charset=utf-8");
+    toast("CSV export stažen (" + batch.length + " faktur)");
+  }
+
+  function exportJson() {
+    if (!batch.length) { toast("Dávka je prázdná"); return; }
+    download("import-helios-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify(batch, null, 2), "application/json");
+    toast("JSON export stažen");
+  }
+
+  document.getElementById("btnParse").addEventListener("click", function () {
+    var text = document.getElementById("raw").value;
+    if (!text.trim()) { toast("Vlož nejprve text faktury"); return; }
+    var res = parseInvoiceText(text);
+    current = res.record;
+    currentFound = res.found;
+    renderFieldForm();
+    toast("Rozpoznáno " + Object.keys(res.found).length + " z " + FIELD_DEFS.length + " polí");
+  });
+
+  document.getElementById("btnSample").addEventListener("click", function () {
+    document.getElementById("raw").value = SAMPLE;
+  });
+
+  document.getElementById("btnClearRaw").addEventListener("click", function () {
+    document.getElementById("raw").value = "";
+  });
+
+  document.getElementById("btnAdd").addEventListener("click", function () {
+    if (!current.dodavatel && !current.ico && !current.celkem) {
+      toast("Nejprve rozpoznej nebo vyplň fakturu");
+      return;
+    }
+    batch.push(Object.assign({}, current));
+    persist();
+    renderBatch();
+    current = emptyRecord();
+    currentFound = {};
+    renderFieldForm();
+    document.getElementById("raw").value = "";
+    toast("Přidáno do dávky");
+  });
+
+  document.getElementById("btnAddBlank").addEventListener("click", function () {
+    batch.push(emptyRecord());
+    persist();
+    renderBatch();
+    toast("Přidán prázdný řádek");
+  });
+
+  document.getElementById("btnExportCsv").addEventListener("click", exportCsv);
+  document.getElementById("btnExportJson").addEventListener("click", exportJson);
+  document.getElementById("btnClearBatch").addEventListener("click", function () {
+    if (!batch.length) return;
+    batch = [];
+    persist();
+    renderBatch();
+    toast("Dávka vymazána");
+  });
+
+  load();
+  renderFieldForm();
+  renderBatch();
+})();
+</script>
